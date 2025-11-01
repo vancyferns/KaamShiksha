@@ -1,0 +1,120 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  name            String
+  location        String
+  bio             String
+  role            Role     @default(seeker)
+  interests       String?  // JSON string array for seeker interests
+  businessName    String?  // For givers
+  businessAddress String?  // For givers
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  givenInternships Internship[]      @relation("InternshipGiver")
+  applications     Application[]     @relation("UserApplications")
+  certificates     Certificate[]
+  activeInternships Internship[]     @relation("InternshipSeeker")
+
+  @@map("users")
+}
+
+model Internship {
+  id                String    @id @default(cuid())
+  giverId           String
+  giverName         String
+  giverBusinessName String
+  title             String
+  domain            String
+  description       String
+  stipend           Int
+  duration          String
+  status            Status    @default(open)
+  positionsAvailable Int      @default(1)
+  lastDateToApply   DateTime
+  responsibilities   String   // JSON string array
+  requirements       String   // JSON string array
+  skillsLearned      String   // JSON string array
+  seekerId          String?
+  seekerName        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  giver          User          @relation("InternshipGiver", fields: [giverId], references: [id], onDelete: Cascade)
+  seeker         User?         @relation("InternshipSeeker", fields: [seekerId], references: [id])
+  applications   Application[]
+  certificates   Certificate[]
+
+  @@map("internships")
+}
+
+model Application {
+  id            String      @id @default(cuid())
+  internshipId  String
+  seekerId      String
+  seekerName    String
+  message       String
+  status        ApplicationStatus @default(pending)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Relations
+  internship Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  seeker     User       @relation("UserApplications", fields: [seekerId], references: [id], onDelete: Cascade)
+
+  @@unique([internshipId, seekerId])
+  @@map("applications")
+}
+
+model Certificate {
+  id                String   @id @default(cuid())
+  seekerId          String
+  seekerName        String
+  giverBusinessName String
+  skillLearned      String
+  issuedOn          DateTime @default(now())
+  verificationUrl   String
+  internshipId      String
+  certificateId     String   @unique
+
+  // Relations
+  seeker     User        @relation(fields: [seekerId], references: [id], onDelete: Cascade)
+  internship Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+
+  @@map("certificates")
+}
+
+// Enums
+enum Role {
+  seeker
+  giver
+}
+
+enum Status {
+  open
+  active
+  completed
+}
+
+enum ApplicationStatus {
+  pending
+  accepted
+  rejected
+}
